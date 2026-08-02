@@ -1,0 +1,25 @@
+[project]
+name = "newssend"
+version = "2.1.0"
+description = "新闻爬取、AI分析和微信推送系统"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "jieba>=0.42.1",
+    "pymysql>=1.1.1",
+    "requests>=2.32.4",
+    "wxpusher>=2.3.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.uv]
+# 本项目以脚本方式运行，不构建/安装为包
+package = false
