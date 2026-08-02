@@ -3,6 +3,6 @@
 """
 
 from .text_utils import extract_news_title, format_news_content
-from .time_utils import get_time_range, format_time_range
+from .time_utils import format_time_range, get_time_range
 
-__all__ = ['extract_news_title', 'format_news_content', 'get_time_range', 'format_time_range']
+__all__ = ['extract_news_title', 'format_news_content', 'format_time_range', 'get_time_range']

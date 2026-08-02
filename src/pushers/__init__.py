@@ -2,7 +2,7 @@
 消息推送模块
 """
 
-from .wxpusher_client import WxPusherClient
 from .push_manager import PushManager
+from .wxpusher_client import WxPusherClient
 
-__all__ = ['WxPusherClient', 'PushManager']
+__all__ = ['PushManager', 'WxPusherClient']

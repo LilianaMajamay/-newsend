@@ -2,20 +2,20 @@
 推送管理器
 """
 
-import time
-from typing import Dict, Any, List
 from datetime import datetime
+from typing import Any
 
-from .wxpusher_client import WxPusherClient
-from src.core.cache_manager import CacheManager
-from src.utils.text_utils import extract_news_title, format_news_content
 from config import (
     CACHE_EXPIRE_TIME,
     INSTANT_PUSH_COOLDOWN,
     INSTANT_PUSH_THRESHOLD,
     SCHEDULED_PUSH_THRESHOLD,
 )
+from src.core.cache_manager import CacheManager
 from src.utils.logger import log
+from src.utils.text_utils import extract_news_title, format_news_content
+
+from .wxpusher_client import WxPusherClient
 
 
 class PushManager:
@@ -25,12 +25,12 @@ class PushManager:
         self.cache_manager = cache_manager
         self.wx_client = WxPusherClient()
     
-    def send_instant_notification(self, news_data: Dict[str, Any]) -> bool:
+    def send_instant_notification(self, news_data: dict[str, Any]) -> bool:
         """发送即时推送通知"""
         try:
             # 检查推送冷却时间
             if not self.cache_manager.can_instant_push(INSTANT_PUSH_COOLDOWN):
-                log(f"⏰ 即时推送冷却中，跳过推送")
+                log("⏰ 即时推送冷却中，跳过推送")
                 return False
             
             # 检查重要性阈值
@@ -67,12 +67,12 @@ class PushManager:
             log(f"❌ 即时推送异常: {e}")
             return False
     
-    def send_instant_notification_with_ai(self, analyzed_news: Dict[str, Any]) -> bool:
+    def send_instant_notification_with_ai(self, analyzed_news: dict[str, Any]) -> bool:
         """发送包含AI分析的即时推送"""
         try:
             # 检查推送冷却时间
             if not self.cache_manager.can_instant_push(INSTANT_PUSH_COOLDOWN):
-                log(f"⏰ 即时推送冷却中，跳过推送")
+                log("⏰ 即时推送冷却中，跳过推送")
                 return False
             
             # 检查重要性阈值
@@ -109,7 +109,7 @@ class PushManager:
             log(f"❌ 即时推送异常: {e}")
             return False
     
-    def send_scheduled_notification(self, news_list: List[Dict[str, Any]], time_range: str) -> bool:
+    def send_scheduled_notification(self, news_list: list[dict[str, Any]], time_range: str) -> bool:
         """发送定时推送通知"""
         try:
             # 检查是否已推送该时段
@@ -151,7 +151,7 @@ class PushManager:
             log(f"❌ 定时推送异常: {e}")
             return False
     
-    def _format_instant_message(self, news_data: Dict[str, Any]) -> str:
+    def _format_instant_message(self, news_data: dict[str, Any]) -> str:
         """格式化即时推送消息"""
         importance = news_data.get('importance', 1)
         category = news_data.get('category', '其他新闻')
@@ -173,7 +173,7 @@ class PushManager:
         
         return message
     
-    def _format_instant_message_with_ai(self, analyzed_news: Dict[str, Any]) -> str:
+    def _format_instant_message_with_ai(self, analyzed_news: dict[str, Any]) -> str:
         """格式化包含AI分析的即时推送消息"""
         importance = analyzed_news.get('importance', 1)
         category = analyzed_news.get('category', '其他新闻')
@@ -199,7 +199,7 @@ class PushManager:
         
         return message
     
-    def _format_scheduled_message(self, news_list: List[Dict[str, Any]], time_range: str) -> str:
+    def _format_scheduled_message(self, news_list: list[dict[str, Any]], time_range: str) -> str:
         """格式化定时推送消息"""
         total_count = len(news_list)
         

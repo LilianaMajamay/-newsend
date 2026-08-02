@@ -2,14 +2,14 @@
 本地新闻分析模块
 """
 
-from typing import Dict, List
+
 from src.utils.logger import log
 
 
 class LocalAnalyzer:
     """本地新闻分析器"""
     
-    def analyze_news_impact_local(self, news_content: str, board_list: Dict[str, List[str]]) -> str:
+    def analyze_news_impact_local(self, news_content: str, board_list: dict[str, list[str]]) -> str:
         """本地快速分析新闻影响（备选方案）"""
         try:
             # 关键词匹配分析
@@ -53,9 +53,9 @@ class LocalAnalyzer:
             return analysis
             
         except Exception as e:
-            return f"本地分析失败: {str(e)}"
+            return f"本地分析失败: {e!s}"
     
-    def extract_key_info(self, news_content: str) -> Dict[str, any]:
+    def extract_key_info(self, news_content: str) -> dict[str, any]:
         """提取新闻关键信息"""
         import re
         
@@ -110,8 +110,8 @@ class LocalAnalyzer:
                 key_info['locations'].extend(matches)
             
             # 去重
-            for key in key_info:
-                key_info[key] = list(set(key_info[key]))
+            for key, value in key_info.items():
+                key_info[key] = list(set(value))
             
         except Exception as e:
             log(f"❌ 关键信息提取失败: {e}")

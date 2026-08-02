@@ -4,10 +4,12 @@
 
 import datetime
 from multiprocessing import Queue
-from .base_worker import BaseWorker
+
+from config import INSTANT_CRAWL_INTERVAL
 from src.crawlers import NewsCrawler
 from src.utils.logger import log
-from config import INSTANT_CRAWL_INTERVAL
+
+from .base_worker import BaseWorker
 
 
 class NewsCrawlerWorker(BaseWorker):

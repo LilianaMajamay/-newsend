@@ -1,6 +1,5 @@
 """缓存管理器测试"""
 
-import time
 
 from src.core.cache_manager import CacheManager
 

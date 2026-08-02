@@ -3,8 +3,9 @@
 """
 
 import time
-from src.crawlers import NewsCrawler
+
 from src.core import classify_news, evaluate_news_importance
+from src.crawlers import NewsCrawler
 
 
 def test_crawler():

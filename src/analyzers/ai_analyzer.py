@@ -8,7 +8,8 @@ AI新闻分析模块
 import hashlib
 import queue
 import threading
-from typing import Dict, Any, Optional
+import time
+from typing import Any
 
 import requests
 
@@ -24,19 +25,24 @@ from config import (
 )
 from src.core.cache_manager import CacheManager
 from src.utils.logger import log
+
 from .local_analyzer import LocalAnalyzer
 
 
 class AIAnalyzer:
     """AI新闻分析器"""
 
+    BOARD_CACHE_TTL = 600  # 板块数据缓存时间（秒），板块按天更新，无需每条新闻都查库
+
     def __init__(self, cache_manager: CacheManager):
         self.cache_manager = cache_manager
         self.local_analyzer = LocalAnalyzer()
         self.api_key = DEEPSEEK_API_KEY
         self.api_url = f"{DEEPSEEK_BASE_URL.rstrip('/')}/chat/completions"
+        self._board_cache: dict[str, list] = {}
+        self._board_cache_time: float = 0
 
-    def analyze_single_news(self, news_data: Dict[str, Any]) -> Dict[str, Any]:
+    def analyze_single_news(self, news_data: dict[str, Any]) -> dict[str, Any]:
         """分析单条新闻的影响（带缓存优化）"""
         try:
             news_content = news_data['content']
@@ -66,18 +72,25 @@ class AIAnalyzer:
 
         except Exception as e:
             log(f"❌ 单条新闻分析失败: {e}")
-            return {**news_data, 'ai_analysis': f'AI分析失败: {str(e)}'}
+            return {**news_data, 'ai_analysis': f'AI分析失败: {e!s}'}
 
-    def _get_board_list(self) -> Dict[str, list]:
-        """获取板块列表，失败时返回空列表"""
+    def _get_board_list(self) -> dict[str, list]:
+        """获取板块列表（带 TTL 缓存），失败时返回空列表"""
+        now = time.time()
+        if self._board_cache and now - self._board_cache_time < self.BOARD_CACHE_TTL:
+            return self._board_cache
+
         try:
             from src.database.db_manager import DatabaseManager
-            return DatabaseManager().get_board_list()
+            boards = DatabaseManager().get_board_list()
+            self._board_cache = boards
+            self._board_cache_time = now
+            return boards
         except Exception as e:
             log(f"❌ 获取板块数据失败: {e}")
             return {'industry_boards': [], 'concept_boards': []}
 
-    def _call_deepseek(self, prompt: str) -> Optional[str]:
+    def _call_deepseek(self, prompt: str) -> str | None:
         """调用 DeepSeek Chat Completions 接口"""
         if not self.api_key:
             log("❌ 未配置 DeepSeek API Key")
@@ -101,7 +114,7 @@ class AIAnalyzer:
         content = data["choices"][0]["message"]["content"]
         return content.strip() if content else None
 
-    def analyze_news_impact(self, news_content: str, board_list: Dict[str, list]) -> str:
+    def analyze_news_impact(self, news_content: str, board_list: dict[str, list]) -> str:
         """使用 DeepSeek AI 分析新闻对 A股市场的影响"""
         try:
             if not self.api_key:
@@ -130,15 +143,15 @@ class AIAnalyzer:
             log(f"❌ AI分析失败，使用本地分析: {e}")
             return self._local_fallback(news_content, board_list)
 
-    def _local_fallback(self, news_content: str, board_list: Dict[str, list]) -> str:
+    def _local_fallback(self, news_content: str, board_list: dict[str, list]) -> str:
         """本地分析降级，受 ENABLE_LOCAL_ANALYSIS 开关控制"""
         if not ENABLE_LOCAL_ANALYSIS:
             return "AI分析失败: 已禁用本地分析降级"
         return self.local_analyzer.analyze_news_impact_local(news_content, board_list)
 
     def analyze_single_news_with_timeout(
-        self, news_data: Dict[str, Any], timeout: int = 25
-    ) -> Dict[str, Any]:
+        self, news_data: dict[str, Any], timeout: int = 25
+    ) -> dict[str, Any]:
         """带超时的单条新闻分析"""
         result_queue = queue.Queue()
 
@@ -147,7 +160,7 @@ class AIAnalyzer:
                 result = self.analyze_single_news(news_data)
                 result_queue.put(result)
             except Exception as e:
-                result_queue.put({**news_data, 'ai_analysis': f'分析超时: {str(e)}'})
+                result_queue.put({**news_data, 'ai_analysis': f'分析超时: {e!s}'})
 
         # 启动分析线程
         thread = threading.Thread(target=analyze_worker, daemon=True)

@@ -2,14 +2,14 @@
 爬虫基类
 """
 
-import requests
-import time
 from abc import ABC, abstractmethod
-from typing import List, Dict, Any, Optional
+from typing import Any
+
+import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
-from config import CRAWL_TIMEOUT, CRAWL_RETRY_TIMES
+from config import CRAWL_RETRY_TIMES, CRAWL_TIMEOUT
 from src.utils.logger import log
 
 
@@ -46,7 +46,9 @@ class BaseCrawler(ABC):
         
         return session
     
-    def get_page(self, url: str, params: Dict = None, timeout: int = None) -> Optional[requests.Response]:
+    def get_page(
+        self, url: str, params: dict | None = None, timeout: int | None = None
+    ) -> requests.Response | None:
         """获取网页内容"""
         if timeout is None:
             timeout = CRAWL_TIMEOUT
@@ -59,7 +61,13 @@ class BaseCrawler(ABC):
             log(f"❌ 请求失败 {url}: {e}")
             return None
     
-    def post_page(self, url: str, data: Dict = None, json_data: Dict = None, timeout: int = None) -> Optional[requests.Response]:
+    def post_page(
+        self,
+        url: str,
+        data: dict | None = None,
+        json_data: dict | None = None,
+        timeout: int | None = None,
+    ) -> requests.Response | None:
         """POST请求"""
         if timeout is None:
             timeout = CRAWL_TIMEOUT
@@ -73,9 +81,8 @@ class BaseCrawler(ABC):
             return None
     
     @abstractmethod
-    def crawl_recent_news(self, minutes: int = 5) -> List[Dict[str, Any]]:
+    def crawl_recent_news(self, minutes: int = 5) -> list[dict[str, Any]]:
         """爬取最近的新闻，子类需要实现"""
-        pass
     
     def close(self):
         """关闭会话"""

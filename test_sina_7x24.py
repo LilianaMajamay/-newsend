@@ -2,8 +2,8 @@
 测试新浪财经7x24新闻爬取
 """
 
+
 from src.crawlers import NewsCrawler
-import json
 
 
 def test_sina_7x24():
@@ -51,7 +51,7 @@ def test_sina_7x24():
                 # 显示第一条新闻
                 if backup_news:
                     news = backup_news[0]
-                    print(f"\n📰 备用方法获取的新闻:")
+                    print("\n📰 备用方法获取的新闻:")
                     print(f"  标题: {news.get('title', 'N/A')}")
                     print(f"  时间: {news.get('time', 'N/A')}")
                     print(f"  内容: {news.get('content', 'N/A')[:200]}...")

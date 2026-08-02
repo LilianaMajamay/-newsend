@@ -10,7 +10,6 @@
 import datetime
 import sqlite3
 from pathlib import Path
-from typing import Dict, List, Optional
 
 from config import SQLITE_DB_PATH
 from src.utils.logger import log
@@ -49,11 +48,11 @@ CREATE INDEX IF NOT EXISTS idx_concept_update_date ON stock_concept_boards(updat
 class DatabaseManager:
     """数据库管理器（SQLite）"""
 
-    def __init__(self, db_path: str = None):
+    def __init__(self, db_path: str | None = None):
         self.db_path = str(db_path) if db_path else SQLITE_DB_PATH
-        self.connection: Optional[sqlite3.Connection] = None
+        self.connection: sqlite3.Connection | None = None
 
-    def create_connection(self) -> Optional[sqlite3.Connection]:
+    def create_connection(self) -> sqlite3.Connection | None:
         """创建数据库连接（自动建库建表）"""
         try:
             Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
@@ -71,7 +70,7 @@ class DatabaseManager:
             log(f"❌ 数据库连接失败 {self.db_path}: {e}")
             return None
 
-    def get_connection(self) -> Optional[sqlite3.Connection]:
+    def get_connection(self) -> sqlite3.Connection | None:
         """获取数据库连接（单例模式）"""
         if self.connection is None:
             self.connection = self.create_connection()
@@ -84,7 +83,7 @@ class DatabaseManager:
             self.connection = None
             log("🔒 数据库连接已关闭")
 
-    def get_board_list(self) -> Dict[str, List[str]]:
+    def get_board_list(self) -> dict[str, list[str]]:
         """从数据库获取板块列表"""
         try:
             connection = self.get_connection()
@@ -115,7 +114,7 @@ class DatabaseManager:
             log(f"❌ 获取板块列表失败: {e}")
             return {'industry_boards': [], 'concept_boards': []}
 
-    def save_news(self, news_data: Dict) -> bool:
+    def save_news(self, news_data: dict) -> bool:
         """保存新闻到数据库（news_id 冲突时更新内容与AI分析）"""
         try:
             connection = self.get_connection()
@@ -182,7 +181,7 @@ class DatabaseManager:
         end_time: datetime.datetime,
         min_importance: int = 1,
         limit: int = 100,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """获取指定时间范围内的新闻"""
         try:
             connection = self.get_connection()
@@ -217,7 +216,7 @@ class DatabaseManager:
             log(f"❌ 获取时间范围新闻失败: {e}")
             return []
 
-    def get_recent_news(self, hours: int = 24, limit: int = 100) -> List[Dict]:
+    def get_recent_news(self, hours: int = 24, limit: int = 100) -> list[dict]:
         """获取最近的新闻记录"""
         try:
             connection = self.get_connection()
@@ -239,7 +238,7 @@ class DatabaseManager:
             log(f"❌ 获取最近新闻失败: {e}")
             return []
 
-    def get_news_stats(self, days: int = 7) -> Dict:
+    def get_news_stats(self, days: int = 7) -> dict:
         """获取新闻统计信息"""
         try:
             connection = self.get_connection()

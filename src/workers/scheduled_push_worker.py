@@ -2,21 +2,25 @@
 定时推送工作进程
 """
 
+from __future__ import annotations
+
 import time
 from datetime import datetime, timedelta
 from multiprocessing import Queue
-from .base_worker import BaseWorker
-from src.core import CacheManager
-from src.pushers import PushManager
-from src.database import DatabaseManager
+
 from config import SCHEDULED_PUSH_THRESHOLD
+from src.core import CacheManager
+from src.database import DatabaseManager
+from src.pushers import PushManager
 from src.utils.logger import log
+
+from .base_worker import BaseWorker
 
 
 class ScheduledPushWorker(BaseWorker):
     """定时推送工作进程"""
     
-    def __init__(self, name: str, analyzed_news_queue: Queue = None):
+    def __init__(self, name: str, analyzed_news_queue: Queue | None = None):
         super().__init__(name)
         self.analyzed_news_queue = analyzed_news_queue
         self.cache_manager = None
@@ -97,7 +101,7 @@ class ScheduledPushWorker(BaseWorker):
                 analyzed_news = self.analyzed_news_queue.get_nowait()
                 self.news_buffer.append(analyzed_news)
                 log(f"📊 收集到AI分析结果: {analyzed_news.get('title', '未知标题')[:30]}...")
-        except:
+        except Exception:
             pass
     
     def _get_news_in_timerange(self, start_time: datetime, end_time: datetime):

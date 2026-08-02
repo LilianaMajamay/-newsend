@@ -3,8 +3,10 @@ WxPusher推送客户端
 """
 
 import time
-from typing import List, Dict, Any
+from typing import Any
+
 from wxpusher import WxPusher
+
 from config import WXPUSHER_TOKEN, WXPUSHER_UID
 from src.utils.logger import log
 
@@ -17,7 +19,7 @@ class WxPusherClient:
         self.uid = WXPUSHER_UID
     
     def send_message(
-        self, content: str, summary: str = None, content_type: int = 1,
+        self, content: str, summary: str | None = None, content_type: int = 1,
         retry_times: int = 3, backoff_seconds: float = 2.0,
     ) -> bool:
         """发送消息，失败时按指数退避重试"""
@@ -50,15 +52,15 @@ class WxPusherClient:
         log(f"❌ 消息推送最终失败（已重试 {retry_times} 次）")
         return False
     
-    def send_html_message(self, html_content: str, summary: str = None) -> bool:
+    def send_html_message(self, html_content: str, summary: str | None = None) -> bool:
         """发送HTML格式消息"""
         return self.send_message(html_content, summary, content_type=2)
     
-    def send_markdown_message(self, markdown_content: str, summary: str = None) -> bool:
+    def send_markdown_message(self, markdown_content: str, summary: str | None = None) -> bool:
         """发送Markdown格式消息"""
         return self.send_message(markdown_content, summary, content_type=3)
     
-    def send_batch_messages(self, messages: List[Dict[str, Any]]) -> List[bool]:
+    def send_batch_messages(self, messages: list[dict[str, Any]]) -> list[bool]:
         """批量发送消息"""
         results = []
         for message in messages:

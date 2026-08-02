@@ -4,19 +4,9 @@
 
 import signal
 import time
+from collections.abc import Callable
 from datetime import datetime
 from multiprocessing import Queue
-from typing import Callable, List
-
-# 导入模块化组件
-from src.database import DatabaseManager
-from src.utils.logger import log
-from src.workers import (
-    AIAnalysisWorker,
-    NewsCrawlerWorker,
-    NewsProcessorWorker,
-    ScheduledPushWorker,
-)
 
 # 导入配置
 from config import (
@@ -28,6 +18,16 @@ from config import (
     WORKER_CHECK_INTERVAL,
     WORKER_MAX_RESTARTS,
     WORKER_RESTART_WINDOW,
+)
+
+# 导入模块化组件
+from src.database import DatabaseManager
+from src.utils.logger import log
+from src.workers import (
+    AIAnalysisWorker,
+    NewsCrawlerWorker,
+    NewsProcessorWorker,
+    ScheduledPushWorker,
 )
 
 
@@ -53,7 +53,7 @@ class NewsSystem:
         self.analyzed_news_queue = Queue()
 
         # 工作进程列表
-        self.worker_specs: List[WorkerSpec] = []
+        self.worker_specs: list[WorkerSpec] = []
         self.running = False
 
         # 初始化数据库管理器（用于主进程）
@@ -62,7 +62,7 @@ class NewsSystem:
     def start(self):
         """启动系统"""
         log("🚀 启动新闻推送系统...")
-        log(f"📊 配置信息:")
+        log("📊 配置信息:")
         log(f"├─ AI分析并发线程数: {AI_ANALYSIS_THREADS}")
         log(f"├─ 即时推送阈值: {INSTANT_PUSH_THRESHOLD}星")
         log(f"├─ 定时推送阈值: {SCHEDULED_PUSH_THRESHOLD}星")

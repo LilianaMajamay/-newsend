@@ -44,7 +44,7 @@ newssend/
 │   │   └── scheduled_push_worker.py
 │   └── crawlers/          # 新闻爬取模块
 │       ├── base_crawler.py       # 爬虫基类
-│       └── news_crawler.py       # 新浪7x24 / 东方财富爬虫
+│       └── news_crawler.py       # 新浪财经7x24 爬虫
 ├── tests/                 # pytest 单元测试
 ├── config.py              # 配置文件（支持环境变量覆盖）
 ├── data/                  # SQLite 数据库文件（自动生成，已忽略）
@@ -254,7 +254,7 @@ python test_sina_7x24.py
 ## 🔮 开发计划
 
 - [x] 完善工作进程模块（自动重启与健康监控）
-- [x] 实现具体的新闻爬虫（新浪7x24 / 东方财富）
+- [x] 实现具体的新闻爬虫（新浪财经7x24）
 - [x] AI分析结果落库
 - [x] 数据库唯一键跨进程去重
 - [ ] 添加 Web 管理界面

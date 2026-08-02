@@ -2,14 +2,15 @@
 新闻爬虫实现
 """
 
-import requests
 import json
-import time
 import re
+import time
 from datetime import datetime, timedelta
-from typing import List, Dict, Any
-from .base_crawler import BaseCrawler
+from typing import Any
+
 from src.utils.logger import log
+
+from .base_crawler import BaseCrawler
 
 
 class NewsCrawler(BaseCrawler):
@@ -19,108 +20,30 @@ class NewsCrawler(BaseCrawler):
         super().__init__()
         self.base_urls = {
             'sina_7x24': 'https://finance.sina.com.cn/7x24/',
-            'eastmoney': 'https://np-anotice-stock.eastmoney.com/api/security/ann',
         }
     
-    def crawl_recent_news(self, minutes: int = 5) -> List[Dict[str, Any]]:
+    def crawl_recent_news(self, minutes: int = 5) -> list[dict[str, Any]]:
         """爬取最近的新闻"""
         all_news = []
         
         # 优先爬取新浪财经7x24新闻
         sina_7x24_news = self._crawl_sina_7x24_news(minutes)
         all_news.extend(sina_7x24_news)
-        
-        # 爬取东方财富新闻作为补充
-        eastmoney_news = self._crawl_eastmoney_news(minutes)
-        all_news.extend(eastmoney_news)
-        
+
         # 去重和排序
         unique_news = self._deduplicate_news(all_news)
         
         return unique_news
     
-    def crawl_recent_news_for_instant(self) -> List[Dict[str, Any]]:
+    def crawl_recent_news_for_instant(self) -> list[dict[str, Any]]:
         """爬取用于即时推送的最新新闻（最近30秒）"""
         return self.crawl_recent_news(minutes=1)  # 1分钟内的新闻
     
-    def crawl_recent_news_for_scheduled(self) -> List[Dict[str, Any]]:
+    def crawl_recent_news_for_scheduled(self) -> list[dict[str, Any]]:
         """爬取用于定时推送的新闻（最近5分钟）"""
         return self.crawl_recent_news(minutes=5)
     
-    def _crawl_eastmoney_news(self, minutes: int) -> List[Dict[str, Any]]:
-        """爬取东方财富新闻"""
-        news_list = []
-        
-        try:
-            # 构建请求参数
-            params = {
-                'cb': 'jQuery',
-                'pageSize': 50,
-                'pageIndex': 1,
-                'type': 'SS',
-                'client': 'web',
-                '_': int(time.time() * 1000)
-            }
-            
-            response = self.get_page(self.base_urls['eastmoney'], params=params)
-            if not response:
-                return news_list
-            
-            # 解析响应
-            content = response.text
-            # 提取JSON数据
-            json_match = re.search(r'jQuery\((.*)\)', content)
-            if not json_match:
-                return news_list
-            
-            data = json.loads(json_match.group(1))
-            
-            if 'data' not in data or not data['data']:
-                return news_list
-            
-            # 处理新闻数据
-            current_time = datetime.now()
-            cutoff_time = current_time - timedelta(minutes=minutes)
-            
-            for item in data['data']:
-                try:
-                    # 解析时间
-                    news_time_str = item.get('notice_date', '')
-                    if not news_time_str:
-                        continue
-                    
-                    news_time = datetime.strptime(news_time_str, '%Y-%m-%d %H:%M:%S')
-                    
-                    # 只要最近指定时间内的新闻
-                    if news_time < cutoff_time:
-                        continue
-                    
-                    # 构建新闻数据
-                    news_data = {
-                        'id': f"eastmoney_{item.get('ann_id', '')}",
-                        'title': item.get('title', ''),
-                        'content': item.get('title', '') + ' ' + item.get('summary', ''),
-                        'time': news_time_str,
-                        'source': '东方财富',
-                        'url': item.get('url', ''),
-                        'timestamp': news_time.timestamp()
-                    }
-                    
-                    if news_data['content'].strip():
-                        news_list.append(news_data)
-                        
-                except Exception as e:
-                    log(f"❌ 处理东方财富新闻项失败: {e}")
-                    continue
-            
-            log(f"✅ 东方财富爬取成功: {len(news_list)} 条新闻")
-            
-        except Exception as e:
-            log(f"❌ 爬取东方财富新闻失败: {e}")
-        
-        return news_list
-    
-    def _crawl_sina_7x24_news(self, minutes: int) -> List[Dict[str, Any]]:
+    def _crawl_sina_7x24_news(self, minutes: int) -> list[dict[str, Any]]:
         """爬取新浪财经7x24小时新闻"""
         news_list = []
         
@@ -169,7 +92,7 @@ class NewsCrawler(BaseCrawler):
                     else:
                         try:
                             news_time = datetime.strptime(news_time_str, '%Y-%m-%d %H:%M:%S')
-                        except:
+                        except Exception:
                             continue
                     
                     # 只要最近指定时间内的新闻
@@ -198,7 +121,7 @@ class NewsCrawler(BaseCrawler):
                     if news_data['content'].strip():
                         news_list.append(news_data)
                         
-                except Exception as e:
+                except Exception:
                     continue
             
             log(f"✅ 新浪财经7x24爬取成功: {len(news_list)} 条新闻")
@@ -258,7 +181,7 @@ class NewsCrawler(BaseCrawler):
                     elif isinstance(create_time, str):
                         try:
                             news_time = datetime.strptime(create_time, '%Y-%m-%d %H:%M:%S')
-                        except:
+                        except Exception:
                             continue
                     else:
                         news_time = datetime.fromtimestamp(int(create_time))
@@ -296,7 +219,7 @@ class NewsCrawler(BaseCrawler):
                         news_list.append(news_data)
                         processed_count += 1
                         
-                except Exception as e:
+                except Exception:
                     continue
             
             log(f"✅ 新浪财经7x24数据处理成功: {processed_count} 条新闻")
@@ -306,7 +229,7 @@ class NewsCrawler(BaseCrawler):
             log(f"❌ 处理新浪7x24数据失败: {e}")
             return False
     
-    def _crawl_sina_7x24_backup(self, minutes: int) -> List[Dict[str, Any]]:
+    def _crawl_sina_7x24_backup(self, minutes: int) -> list[dict[str, Any]]:
         """新浪财经7x24备用爬取方法（解析HTML页面）"""
         news_list = []
         
@@ -359,7 +282,7 @@ class NewsCrawler(BaseCrawler):
                                 if news_data['content'].strip():
                                     news_list.append(news_data)
                                     
-                            except Exception as e:
+                            except Exception:
                                 continue
                     
                     log(f"✅ 新浪财经7x24备用方法爬取成功: {len(news_list)} 条新闻")
@@ -397,7 +320,7 @@ class NewsCrawler(BaseCrawler):
         
         return content.strip()
     
-    def _deduplicate_news(self, news_list: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    def _deduplicate_news(self, news_list: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """去重新闻"""
         seen_titles = set()
         unique_news = []
@@ -418,5 +341,5 @@ class NewsCrawler(BaseCrawler):
         try:
             response = self.get_page('https://www.baidu.com', timeout=5)
             return response is not None
-        except:
+        except Exception:
             return False

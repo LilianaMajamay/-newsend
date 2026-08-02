@@ -13,11 +13,22 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0.0",
+    "ruff>=0.9.0",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+
+[tool.ruff.lint]
+# BLE001/DTZ*/RUF001-003：按项目设计忽略
+# （统一健壮异常处理 + 本地时间语义 + 中文全角标点误报）
+select = ["E722", "F", "I", "UP", "RUF", "PIE790", "PLC0206"]
+ignore = ["BLE001", "DTZ001", "DTZ005", "DTZ006", "DTZ007", "RUF001", "RUF002", "RUF003"]
 
 [tool.uv]
 # 本项目以脚本方式运行，不构建/安装为包

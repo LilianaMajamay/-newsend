@@ -2,10 +2,11 @@
 工作进程基类
 """
 
-import time
 import signal
+import time
 from abc import ABC, abstractmethod
-from multiprocessing import Process, Event
+from multiprocessing import Event, Process
+
 from src.utils.logger import log
 
 
@@ -20,7 +21,6 @@ class BaseWorker(ABC):
     @abstractmethod
     def work_loop(self):
         """工作循环，子类需要实现"""
-        pass
     
     def start(self):
         """启动工作进程"""

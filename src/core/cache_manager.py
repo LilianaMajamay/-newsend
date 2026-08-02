@@ -3,7 +3,7 @@
 """
 
 import time
-from typing import Dict, Tuple, Any, Optional
+
 from src.utils.logger import log
 
 
@@ -11,9 +11,9 @@ class CacheManager:
     """缓存管理器"""
     
     def __init__(self):
-        self.pushed_news_cache: Dict[str, float] = {}  # 已推送新闻缓存 {news_id: push_time}
-        self.pushed_batch_cache: Dict[str, float] = {}  # 已推送批次缓存 {time_range: push_time}
-        self.ai_analysis_cache: Dict[str, Tuple[str, float]] = {}  # AI分析结果缓存 {content_hash: (analysis_result, cache_time)}
+        self.pushed_news_cache: dict[str, float] = {}  # 已推送新闻缓存 {news_id: push_time}
+        self.pushed_batch_cache: dict[str, float] = {}  # 已推送批次缓存 {time_range: push_time}
+        self.ai_analysis_cache: dict[str, tuple[str, float]] = {}  # AI分析结果缓存 {content_hash: (analysis_result, cache_time)}
         self.last_instant_push_time: float = 0  # 上次即时推送的时间戳
     
     def is_news_pushed(self, news_id: str, expire_time: int = 3600) -> bool:
@@ -54,7 +54,7 @@ class CacheManager:
         """标记批次已推送"""
         self.pushed_batch_cache[time_range] = time.time()
     
-    def get_ai_analysis(self, content_hash: str, expire_time: int = 7200) -> Optional[str]:
+    def get_ai_analysis(self, content_hash: str, expire_time: int = 7200) -> str | None:
         """获取AI分析缓存"""
         if content_hash not in self.ai_analysis_cache:
             return None
@@ -113,7 +113,7 @@ class CacheManager:
         if expired_news or expired_batches or expired_ai:
             log(f"🧹 清理过期缓存: 新闻{len(expired_news)}条, 批次{len(expired_batches)}个, AI分析{len(expired_ai)}条")
     
-    def get_cache_stats(self) -> Dict[str, int]:
+    def get_cache_stats(self) -> dict[str, int]:
         """获取缓存统计信息"""
         return {
             'pushed_news': len(self.pushed_news_cache),

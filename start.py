@@ -3,8 +3,9 @@
 新闻推送系统启动脚本
 """
 
-import sys
 import argparse
+import sys
+
 from main import NewsSystem
 from src.utils.logger import log
 

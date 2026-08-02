@@ -2,21 +2,25 @@
 新闻处理工作进程
 """
 
+from __future__ import annotations
+
 import time
 from multiprocessing import Queue
-from .base_worker import BaseWorker
-from src.core import CacheManager, classify_news, evaluate_news_importance
-from src.analyzers import AIAnalyzer, LocalAnalyzer
-from src.pushers import PushManager
-from src.database import DatabaseManager
+
 from config import ENABLE_FAST_PUSH, INSTANT_PUSH_THRESHOLD
+from src.analyzers import AIAnalyzer, LocalAnalyzer
+from src.core import CacheManager, classify_news, evaluate_news_importance
+from src.database import DatabaseManager
+from src.pushers import PushManager
 from src.utils.logger import log
+
+from .base_worker import BaseWorker
 
 
 class NewsProcessorWorker(BaseWorker):
     """新闻处理工作进程"""
     
-    def __init__(self, name: str, news_queue: Queue, ai_queue: Queue = None):
+    def __init__(self, name: str, news_queue: Queue, ai_queue: Queue | None = None):
         super().__init__(name)
         self.news_queue = news_queue
         self.ai_queue = ai_queue
@@ -36,9 +40,19 @@ class NewsProcessorWorker(BaseWorker):
         self.local_analyzer = LocalAnalyzer()
         self.push_manager = PushManager(self.cache_manager)
         self.db_manager = DatabaseManager()
+
+        last_cleanup_time = time.time()
+        CACHE_CLEANUP_INTERVAL = 600  # 每10分钟清理一次过期缓存，控制内存增长
         
         while not self.stop_event.is_set():
             try:
+                current_time = time.time()
+
+                # 定期清理过期缓存
+                if current_time - last_cleanup_time > CACHE_CLEANUP_INTERVAL:
+                    self.cache_manager.cleanup_expired_cache()
+                    last_cleanup_time = current_time
+
                 # 从队列获取新闻
                 try:
                     news_type, news_data = self.news_queue.get(timeout=1)
@@ -99,11 +113,13 @@ class NewsProcessorWorker(BaseWorker):
                     # 带超时的AI分析
                     analyzed_news = self.ai_analyzer.analyze_single_news_with_timeout(processed_news)
                 
-                # 推送包含AI分析的完整新闻
-                self.push_manager.send_instant_notification_with_ai(analyzed_news)
-                
-                # 保存到数据库
-                self.db_manager.save_news(analyzed_news)
+                # 推送包含AI分析的完整新闻；推送成功才入库，
+                # 失败时保持未入库状态，下一轮爬取可自动重试
+                success = self.push_manager.send_instant_notification_with_ai(analyzed_news)
+                if success:
+                    self.db_manager.save_news(analyzed_news)
+                else:
+                    log("⚠️ 即时推送未成功，暂不入库，等待下轮爬取重试")
             else:
                 log(f"📰 即时新闻{importance}星，重要性不足，跳过推送")
                 # 仍然保存到数据库

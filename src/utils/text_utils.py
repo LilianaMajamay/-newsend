@@ -3,7 +3,6 @@
 """
 
 import re
-from typing import List
 
 
 def extract_news_title(content: str, max_length: int = 50) -> str:

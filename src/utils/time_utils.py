@@ -3,10 +3,9 @@
 """
 
 from datetime import datetime, timedelta
-from typing import Tuple
 
 
-def get_time_range(minutes_ago: int = 5) -> Tuple[datetime, datetime]:
+def get_time_range(minutes_ago: int = 5) -> tuple[datetime, datetime]:
     """获取时间范围"""
     end_time = datetime.now()
     start_time = end_time - timedelta(minutes=minutes_ago)
@@ -34,7 +33,7 @@ def is_in_time_range(target_time: datetime, start_time: datetime, end_time: date
     return start_time <= target_time <= end_time
 
 
-def get_next_scheduled_time(interval_minutes: int = 5, now: datetime = None) -> datetime:
+def get_next_scheduled_time(interval_minutes: int = 5, now: datetime | None = None) -> datetime:
     """获取下一个定时推送时间"""
     if now is None:
         now = datetime.now()
@@ -93,7 +92,7 @@ def get_time_ago_string(target_time: datetime) -> str:
         return "刚刚"
 
 
-def is_business_hours(check_time: datetime = None) -> bool:
+def is_business_hours(check_time: datetime | None = None) -> bool:
     """检查是否在工作时间内（9:00-18:00）"""
     if check_time is None:
         check_time = datetime.now()
@@ -102,7 +101,7 @@ def is_business_hours(check_time: datetime = None) -> bool:
     return 9 <= hour < 18
 
 
-def is_trading_hours(check_time: datetime = None) -> bool:
+def is_trading_hours(check_time: datetime | None = None) -> bool:
     """检查是否在股市交易时间内"""
     if check_time is None:
         check_time = datetime.now()

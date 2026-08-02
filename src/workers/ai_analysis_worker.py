@@ -2,16 +2,23 @@
 AI分析工作进程
 """
 
-import time
 import queue
-from multiprocessing import Queue
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from .base_worker import BaseWorker
+from multiprocessing import Queue
+
+from config import (
+    AI_ANALYSIS_THREADS,
+    AI_BATCH_SIZE,
+    AI_BATCH_TIMEOUT,
+    ENABLE_BATCH_ANALYSIS,
+)
 from src.analyzers import AIAnalyzer
 from src.core import CacheManager
 from src.database import DatabaseManager
 from src.utils.logger import log
-from config import AI_ANALYSIS_THREADS, AI_BATCH_SIZE, AI_BATCH_TIMEOUT, ENABLE_BATCH_ANALYSIS
+
+from .base_worker import BaseWorker
 
 
 class AIAnalysisWorker(BaseWorker):
@@ -89,7 +96,7 @@ class AIAnalysisWorker(BaseWorker):
                             except Exception as e:
                                 log(f"❌ 批量分析中单条新闻失败: {e}")
                                 # 即使失败也保留原始新闻并标记失败，避免丢失
-                                analyzed_news = {**original_news, 'ai_analysis': f'AI分析失败: {str(e)}'}
+                                analyzed_news = {**original_news, 'ai_analysis': f'AI分析失败: {e!s}'}
 
                             # 将分析结果放入输出队列（用于定时推送），并落库
                             self.output_queue.put(analyzed_news)
