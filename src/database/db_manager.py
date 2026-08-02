@@ -1,126 +1,154 @@
 """
-数据库管理模块
+数据库管理模块（SQLite 轻量实现）
+
+使用 Python 标准库 sqlite3，单文件存储，零外部依赖。
+- WAL 模式 + busy_timeout：支持多进程并发读写
+- 首次连接自动建表，无需手工初始化
+- 对外 API 与原 MySQL 版本保持一致
 """
 
-import pymysql
 import datetime
+import sqlite3
+from pathlib import Path
 from typing import Dict, List, Optional
-from config import DB_HOST, DB_USERS, DB_PASSWORD, DB_NAME, DB_CHARSET
+
+from config import SQLITE_DB_PATH
 from src.utils.logger import log
+
+SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS news_records (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    news_id TEXT NOT NULL UNIQUE,
+    content TEXT NOT NULL,
+    `time` TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT '其他新闻',
+    importance INTEGER NOT NULL DEFAULT 1,
+    ai_analysis TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_news_time ON news_records(`time`);
+CREATE INDEX IF NOT EXISTS idx_news_created_at ON news_records(created_at);
+
+CREATE TABLE IF NOT EXISTS stock_industry_boards (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    board_name TEXT NOT NULL,
+    update_date TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_industry_update_date ON stock_industry_boards(update_date);
+
+CREATE TABLE IF NOT EXISTS stock_concept_boards (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    board_name TEXT NOT NULL,
+    update_date TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_concept_update_date ON stock_concept_boards(update_date);
+"""
 
 
 class DatabaseManager:
-    """数据库管理器"""
-    
-    def __init__(self):
-        self.host = DB_HOST
-        self.users = DB_USERS
-        self.password = DB_PASSWORD
-        self.database = DB_NAME
-        self.charset = DB_CHARSET
-        self.connection = None
-    
-    def create_connection(self) -> Optional[pymysql.Connection]:
-        """创建数据库连接"""
-        for user in self.users:
-            try:
-                connection = pymysql.connect(
-                    host=self.host,
-                    user=user,
-                    password=self.password,
-                    database=self.database,
-                    charset=self.charset,
-                    autocommit=True
-                )
-                log(f"✅ 数据库连接成功: {user}@{self.host}")
-                return connection
-            except Exception as e:
-                log(f"❌ 数据库连接失败 {user}@{self.host}: {e}")
-                continue
-        
-        log("❌ 所有数据库连接尝试失败")
-        return None
-    
-    def get_connection(self) -> Optional[pymysql.Connection]:
+    """数据库管理器（SQLite）"""
+
+    def __init__(self, db_path: str = None):
+        self.db_path = str(db_path) if db_path else SQLITE_DB_PATH
+        self.connection: Optional[sqlite3.Connection] = None
+
+    def create_connection(self) -> Optional[sqlite3.Connection]:
+        """创建数据库连接（自动建库建表）"""
+        try:
+            Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
+            # isolation_level=None：自动提交模式，保证多进程间写入立即可见
+            connection = sqlite3.connect(self.db_path, timeout=10, isolation_level=None)
+            connection.row_factory = sqlite3.Row
+            # 多进程并发优化
+            connection.execute("PRAGMA journal_mode=WAL")
+            connection.execute("PRAGMA busy_timeout=5000")
+            connection.execute("PRAGMA synchronous=NORMAL")
+            connection.executescript(SCHEMA_SQL)
+            log(f"✅ 数据库连接成功: {self.db_path}")
+            return connection
+        except Exception as e:
+            log(f"❌ 数据库连接失败 {self.db_path}: {e}")
+            return None
+
+    def get_connection(self) -> Optional[sqlite3.Connection]:
         """获取数据库连接（单例模式）"""
-        if not self.connection or not self.connection.open:
+        if self.connection is None:
             self.connection = self.create_connection()
         return self.connection
-    
+
     def close_connection(self):
         """关闭数据库连接"""
-        if self.connection and self.connection.open:
+        if self.connection is not None:
             self.connection.close()
+            self.connection = None
             log("🔒 数据库连接已关闭")
-    
+
     def get_board_list(self) -> Dict[str, List[str]]:
         """从数据库获取板块列表"""
         try:
             connection = self.get_connection()
             if not connection:
                 return {'industry_boards': [], 'concept_boards': []}
-            
-            cursor = connection.cursor()
-            today = datetime.datetime.now().date()
-            
-            # 获取行业板块
-            industry_sql = "SELECT board_name FROM stock_industry_boards WHERE update_date = %s LIMIT 50"
-            cursor.execute(industry_sql, (today,))
-            industry_boards = [row[0] for row in cursor.fetchall()]
-            
-            # 获取概念板块
-            concept_sql = "SELECT board_name FROM stock_concept_boards WHERE update_date = %s LIMIT 50"
-            cursor.execute(concept_sql, (today,))
-            concept_boards = [row[0] for row in cursor.fetchall()]
-            
-            cursor.close()
-            
+
+            today = datetime.datetime.now().date().strftime('%Y-%m-%d')
+
+            industry_boards = [
+                row[0] for row in connection.execute(
+                    "SELECT board_name FROM stock_industry_boards WHERE update_date = ? LIMIT 50",
+                    (today,),
+                ).fetchall()
+            ]
+            concept_boards = [
+                row[0] for row in connection.execute(
+                    "SELECT board_name FROM stock_concept_boards WHERE update_date = ? LIMIT 50",
+                    (today,),
+                ).fetchall()
+            ]
+
             return {
                 'industry_boards': industry_boards,
-                'concept_boards': concept_boards
+                'concept_boards': concept_boards,
             }
-            
+
         except Exception as e:
             log(f"❌ 获取板块列表失败: {e}")
             return {'industry_boards': [], 'concept_boards': []}
-    
+
     def save_news(self, news_data: Dict) -> bool:
-        """保存新闻到数据库"""
+        """保存新闻到数据库（news_id 冲突时更新内容与AI分析）"""
         try:
             connection = self.get_connection()
             if not connection:
                 return False
-            
-            cursor = connection.cursor()
-            
-            sql = """
-            INSERT INTO news_records (
-                news_id, content, time, category, importance, 
-                ai_analysis, created_at
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s)
-            ON DUPLICATE KEY UPDATE
-                content = VALUES(content),
-                category = VALUES(category),
-                importance = VALUES(importance),
-                ai_analysis = VALUES(ai_analysis),
-                updated_at = NOW()
-            """
-            
-            values = (
-                news_data.get('id', ''),
-                news_data.get('content', ''),
-                news_data.get('time', ''),
-                news_data.get('category', ''),
-                news_data.get('importance', 1),
-                news_data.get('ai_analysis', ''),
-                datetime.datetime.now()
+
+            now = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+            connection.execute(
+                """
+                INSERT INTO news_records (
+                    news_id, content, `time`, category, importance,
+                    ai_analysis, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(news_id) DO UPDATE SET
+                    content = excluded.content,
+                    category = excluded.category,
+                    importance = excluded.importance,
+                    ai_analysis = excluded.ai_analysis,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    news_data.get('id', ''),
+                    news_data.get('content', ''),
+                    news_data.get('time', ''),
+                    news_data.get('category', '其他新闻'),
+                    news_data.get('importance', 1),
+                    news_data.get('ai_analysis', ''),
+                    now,
+                    now,
+                ),
             )
-            
-            cursor.execute(sql, values)
-            cursor.close()
-            
             return True
-            
+
         except Exception as e:
             log(f"❌ 保存新闻失败: {e}")
             return False
@@ -134,16 +162,16 @@ class DatabaseManager:
             if not connection:
                 return False
 
-            cursor = connection.cursor()
-            sql = """
-            SELECT 1 FROM news_records
-            WHERE news_id = %s AND created_at >= DATE_SUB(NOW(), INTERVAL %s HOUR)
-            LIMIT 1
-            """
-            cursor.execute(sql, (news_id, hours))
-            exists = cursor.fetchone() is not None
-            cursor.close()
-            return exists
+            row = connection.execute(
+                """
+                SELECT 1 FROM news_records
+                WHERE news_id = ? AND created_at >= datetime('now', 'localtime', ?)
+                LIMIT 1
+                """,
+                (news_id, f"-{hours} hours"),
+            ).fetchone()
+            return row is not None
+
         except Exception as e:
             log(f"❌ 检查新闻是否存在失败: {e}")
             return False
@@ -161,132 +189,127 @@ class DatabaseManager:
             if not connection:
                 return []
 
-            cursor = connection.cursor(pymysql.cursors.DictCursor)
-            sql = """
-            SELECT news_id, content, `time`, category, importance, ai_analysis
-            FROM news_records
-            WHERE `time` BETWEEN %s AND %s AND importance >= %s
-            ORDER BY importance DESC, `time` DESC
-            LIMIT %s
-            """
-            cursor.execute(sql, (
-                start_time.strftime('%Y-%m-%d %H:%M:%S'),
-                end_time.strftime('%Y-%m-%d %H:%M:%S'),
-                min_importance,
-                limit,
-            ))
-            results = cursor.fetchall()
-            cursor.close()
+            rows = connection.execute(
+                """
+                SELECT news_id, content, `time`, category, importance, ai_analysis
+                FROM news_records
+                WHERE `time` BETWEEN ? AND ? AND importance >= ?
+                ORDER BY importance DESC, `time` DESC
+                LIMIT ?
+                """,
+                (
+                    start_time.strftime('%Y-%m-%d %H:%M:%S'),
+                    end_time.strftime('%Y-%m-%d %H:%M:%S'),
+                    min_importance,
+                    limit,
+                ),
+            ).fetchall()
 
             # 统一字段名，兼容下游 news['id'] 的取法
             normalized = []
-            for row in results:
-                row['id'] = row.pop('news_id')
-                normalized.append(row)
+            for row in rows:
+                item = dict(row)
+                item['id'] = item.pop('news_id')
+                normalized.append(item)
             return normalized
+
         except Exception as e:
             log(f"❌ 获取时间范围新闻失败: {e}")
             return []
-    
+
     def get_recent_news(self, hours: int = 24, limit: int = 100) -> List[Dict]:
         """获取最近的新闻记录"""
         try:
             connection = self.get_connection()
             if not connection:
                 return []
-            
-            cursor = connection.cursor(pymysql.cursors.DictCursor)
-            
-            sql = """
-            SELECT * FROM news_records 
-            WHERE created_at >= DATE_SUB(NOW(), INTERVAL %s HOUR)
-            ORDER BY created_at DESC
-            LIMIT %s
-            """
-            
-            cursor.execute(sql, (hours, limit))
-            results = cursor.fetchall()
-            cursor.close()
-            
-            return results
-            
+
+            rows = connection.execute(
+                """
+                SELECT * FROM news_records
+                WHERE created_at >= datetime('now', 'localtime', ?)
+                ORDER BY created_at DESC
+                LIMIT ?
+                """,
+                (f"-{hours} hours", limit),
+            ).fetchall()
+            return [dict(row) for row in rows]
+
         except Exception as e:
             log(f"❌ 获取最近新闻失败: {e}")
             return []
-    
+
     def get_news_stats(self, days: int = 7) -> Dict:
         """获取新闻统计信息"""
         try:
             connection = self.get_connection()
             if not connection:
                 return {}
-            
-            cursor = connection.cursor()
-            
-            # 总数统计
-            cursor.execute("""
-                SELECT COUNT(*) as total_count 
-                FROM news_records 
-                WHERE created_at >= DATE_SUB(NOW(), INTERVAL %s DAY)
-            """, (days,))
-            total_count = cursor.fetchone()[0]
-            
-            # 按分类统计
-            cursor.execute("""
-                SELECT category, COUNT(*) as count 
-                FROM news_records 
-                WHERE created_at >= DATE_SUB(NOW(), INTERVAL %s DAY)
+
+            hours_offset = f"-{days * 24} hours"
+
+            total_count = connection.execute(
+                """
+                SELECT COUNT(*) FROM news_records
+                WHERE created_at >= datetime('now', 'localtime', ?)
+                """,
+                (hours_offset,),
+            ).fetchone()[0]
+
+            category_rows = connection.execute(
+                """
+                SELECT category, COUNT(*) FROM news_records
+                WHERE created_at >= datetime('now', 'localtime', ?)
                 GROUP BY category
-                ORDER BY count DESC
-            """, (days,))
-            category_stats = dict(cursor.fetchall())
-            
-            # 按重要性统计
-            cursor.execute("""
-                SELECT importance, COUNT(*) as count 
-                FROM news_records 
-                WHERE created_at >= DATE_SUB(NOW(), INTERVAL %s DAY)
+                ORDER BY COUNT(*) DESC
+                """,
+                (hours_offset,),
+            ).fetchall()
+            category_stats = {row[0]: row[1] for row in category_rows}
+
+            importance_rows = connection.execute(
+                """
+                SELECT importance, COUNT(*) FROM news_records
+                WHERE created_at >= datetime('now', 'localtime', ?)
                 GROUP BY importance
                 ORDER BY importance DESC
-            """, (days,))
-            importance_stats = dict(cursor.fetchall())
-            
-            cursor.close()
-            
+                """,
+                (hours_offset,),
+            ).fetchall()
+            importance_stats = {row[0]: row[1] for row in importance_rows}
+
             return {
                 'total_count': total_count,
                 'category_stats': category_stats,
                 'importance_stats': importance_stats,
-                'days': days
+                'days': days,
             }
-            
+
         except Exception as e:
             log(f"❌ 获取新闻统计失败: {e}")
             return {}
-    
+
     def cleanup_old_news(self, days: int = 30) -> int:
         """清理旧新闻记录"""
         try:
             connection = self.get_connection()
             if not connection:
                 return 0
-            
-            cursor = connection.cursor()
-            
-            sql = """
-            DELETE FROM news_records 
-            WHERE created_at < DATE_SUB(NOW(), INTERVAL %s DAY)
-            """
-            
-            cursor.execute(sql, (days,))
+
+            cursor = connection.execute(
+                """
+                DELETE FROM news_records
+                WHERE created_at < datetime('now', 'localtime', ?)
+                """,
+                (f"-{days} days",),
+            )
             deleted_count = cursor.rowcount
-            cursor.close()
-            
+
             if deleted_count > 0:
                 log(f"🧹 清理了 {deleted_count} 条 {days} 天前的旧新闻记录")
-            
+
             return deleted_count
-            
+
         except Exception as e:
             log(f"❌ 清理旧新闻失败: {e}")
             return 0

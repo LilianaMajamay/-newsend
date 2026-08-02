@@ -1,5 +1,4 @@
 # 新闻爬取和AI分析系统核心依赖
 requests>=2.32.4
-pymysql>=1.1.1
 wxpusher>=2.3.0
 jieba>=0.42.1

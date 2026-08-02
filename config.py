@@ -65,12 +65,8 @@ ENABLE_BATCH_ANALYSIS = os.environ.get("ENABLE_BATCH_ANALYSIS", "true").lower() 
 # 快速推送：True 时即时推送不再等待 AI 分析，直接用本地分析结果推送；False 时等待 AI（带超时）
 ENABLE_FAST_PUSH = os.environ.get("ENABLE_FAST_PUSH", "false").lower() in ("1", "true", "yes")
 
-# 数据库配置
-DB_HOST = os.environ.get("DB_HOST", "localhost")
-DB_USERS = [u.strip() for u in os.environ.get("DB_USERS", "root,123").split(",") if u.strip()]  # 数据库用户列表
-DB_PASSWORD = os.environ.get("DB_PASSWORD", "your-db-password")
-DB_NAME = os.environ.get("DB_NAME", "news_db")
-DB_CHARSET = os.environ.get("DB_CHARSET", "utf8")
+# 数据库配置（SQLite 轻量数据库，单文件存储）
+SQLITE_DB_PATH = os.environ.get("SQLITE_DB_PATH", "data/news.db")
 
 # 监控配置
 STATS_INTERVAL = int(os.environ.get("STATS_INTERVAL", "60"))  # 统计显示间隔（秒）

@@ -6,7 +6,6 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "jieba>=0.42.1",
-    "pymysql>=1.1.1",
     "requests>=2.32.4",
     "wxpusher>=2.3.0",
 ]

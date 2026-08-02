@@ -11,6 +11,7 @@
 - 📊 **新闻分类**: 自动分类为政治、经济、社会、文化、科技新闻
 - ⭐ **重要性评级**: 1-5星重要性评级系统
 - 💾 **智能缓存**: 内存缓存 + 数据库唯一键双重去重
+- 🗄️ **轻量数据库**: SQLite 单文件存储，零外部依赖，自动建表
 - 🛡️ **容错处理**: 进程自动重启、AI 失败降级本地分析
 - 📝 **统一日志**: 控制台 + 每日滚动文件，带进程信息
 - 🔐 **密钥管理**: 所有密钥支持环境变量 / `.env` 覆盖
@@ -46,7 +47,7 @@ newssend/
 │       └── news_crawler.py       # 新浪7x24 / 东方财富爬虫
 ├── tests/                 # pytest 单元测试
 ├── config.py              # 配置文件（支持环境变量覆盖）
-├── schema.sql             # 数据库初始化脚本
+├── data/                  # SQLite 数据库文件（自动生成，已忽略）
 ├── main.py               # 主程序入口
 └── start.py              # 启动脚本
 ```
@@ -79,22 +80,12 @@ WXPUSHER_TOKEN=你的WxPusher Token
 WXPUSHER_UID=你的WxPusher UID
 DEEPSEEK_API_KEY=你的DeepSeek API Key
 AI_MODEL=deepseek-v4-flash
-DB_HOST=localhost
-DB_USERS=root,123
-DB_PASSWORD=你的数据库密码
-DB_NAME=news_db
+SQLITE_DB_PATH=data/news.db
 ```
 
 所有密钥类配置均可通过环境变量覆盖，`config.py` 中的默认值仅作兜底。
 
-### 3. 初始化数据库
-
-```bash
-# 使用 schema.sql 初始化数据表（news_records 等）
-mysql -u root -p news_db < schema.sql
-```
-
-### 4. 系统测试
+### 3. 系统测试
 
 ```bash
 # 运行 pytest 单元测试
@@ -104,7 +95,7 @@ python -m pytest
 python start.py --test
 ```
 
-### 5. 运行系统
+### 4. 运行系统
 
 ```bash
 # 方式1：使用启动脚本（推荐）
@@ -133,7 +124,9 @@ python start.py --config
 - **推送管理器**: 处理即时推送和定时推送逻辑
 
 ### 数据库模块 (src/database/)
-- **数据库管理器**: 新闻存取、板块数据、跨进程去重（`is_news_exists`）、时段查询（`get_news_in_timerange`）
+- **数据库管理器**: SQLite 单文件存储（默认 `data/news.db`），首次连接自动建表
+- 提供新闻存取、板块数据、跨进程去重（`is_news_exists`）、时段查询（`get_news_in_timerange`）
+- WAL 模式 + 自动提交，支持多进程并发读写
 
 ### 工作进程 (src/workers/)
 - **BaseWorker**: `multiprocessing.Process` 基类，支持优雅停止
@@ -224,9 +217,9 @@ python test_sina_7x24.py
    ```
 
 2. **数据库连接失败**
-   - 检查 MySQL 服务是否启动
-   - 确认 `DB_HOST / DB_USERS / DB_PASSWORD / DB_NAME` 配置
-   - 使用 `schema.sql` 确认数据表已创建
+   - 确认 `data/` 目录可写，或通过 `SQLITE_DB_PATH` 指定其他路径
+   - 检查磁盘空间与文件权限
+   - 首次连接会自动建库建表，无需手工初始化
 
 3. **AI分析失败**
    - 检查 `DEEPSEEK_API_KEY` 与 `AI_MODEL` 是否正确

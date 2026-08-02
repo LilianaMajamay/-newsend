@@ -15,3 +15,6 @@ htmlcov/
 # 本地敏感配置与日志
 .env
 logs/
+
+# SQLite 数据库文件
+data/
